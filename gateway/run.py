@@ -13059,11 +13059,12 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
         if not await asyncio.to_thread(self._is_telegram_topic_lane, source) or not source.chat_id or not source.thread_id:
             return
 
-        # Operator can fully disable per-topic auto-rename via
-        # extra.disable_topic_auto_rename. Useful when topics are managed
-        # by the user (ad-hoc Threaded Mode) and auto-rename would
-        # overwrite their chosen names every time the auto-title fires.
         if self._telegram_topic_auto_rename_disabled(source):
+            logger.info(
+                "Telegram topic auto-rename disabled by config; keeping chat=%s thread_id=%s title unchanged",
+                source.chat_id,
+                source.thread_id,
+            )
             return
 
         # Skip rename when the topic is operator-declared via
@@ -13135,27 +13136,49 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
             logger.debug("Failed to rename Telegram topic for auto-generated title", exc_info=True)
 
     def _telegram_topic_auto_rename_disabled(self, source: SessionSource) -> bool:
-        """Return True when operator disabled per-topic auto-rename for this Telegram chat.
+        """Return True when config disables auto-title renames for Telegram topics.
 
-        Controlled via ``gateway.platforms.telegram.extra.disable_topic_auto_rename``.
-        Default is False (auto-rename enabled, preserves prior behaviour).
+        Live gateway config can be a typed ``GatewayConfig`` whose platform keys
+        are ``Platform`` enum values, while tests and YAML-loaded raw config may
+        use plain dicts and string keys. Check both shapes so the safety switch
+        cannot be bypassed by config representation drift.
         """
-        platform_cfg = (
-            self.config.platforms.get(source.platform)
-            if getattr(self, "config", None) and getattr(self.config, "platforms", None)
-            else None
+        config = getattr(self, "config", None)
+        if config is None:
+            return False
+
+        platforms = (
+            config.get("platforms", {})
+            if isinstance(config, dict)
+            else getattr(config, "platforms", {})
         )
+        if not isinstance(platforms, dict):
+            return False
+
+        source_platform = getattr(source, "platform", None)
+        platform_candidates = [
+            source_platform,
+            getattr(source_platform, "value", None),
+            str(source_platform) if source_platform is not None else None,
+            "telegram",
+        ]
+
+        platform_cfg = None
+        for candidate in platform_candidates:
+            if candidate in platforms:
+                platform_cfg = platforms[candidate]
+                break
         if platform_cfg is None:
             return False
-        extra = getattr(platform_cfg, "extra", None) or {}
-        value = extra.get("disable_topic_auto_rename")
-        if value is None:
+
+        extra = (
+            platform_cfg.get("extra", {})
+            if isinstance(platform_cfg, dict)
+            else getattr(platform_cfg, "extra", {})
+        )
+        if not isinstance(extra, dict):
             return False
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, str):
-            return value.strip().lower() in {"1", "true", "yes", "on"}
-        return bool(value)
+        return is_truthy_value(extra.get("disable_topic_auto_rename"), default=False)
 
     def _schedule_telegram_topic_title_rename(
         self,
