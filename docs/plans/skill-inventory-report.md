@@ -18,7 +18,7 @@ Add a small read-only script that helps Joe and Hermes operators see what skills
 4. Emit Markdown by default with:
    - Total skill count.
    - Counts by category/root-relative parent directory.
-   - Duplicate skill names across roots.
+   - Duplicate skill names across roots, with full locations so similarly named roots are distinguishable.
    - Skills with missing/invalid metadata.
    - Agent-created/user-local stale candidates from usage sidecar state or inactivity age.
 5. Support JSON output for automation.

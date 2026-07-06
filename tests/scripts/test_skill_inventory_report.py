@@ -68,7 +68,12 @@ description: Missing name
 
     assert report["total_skills"] == 3
     assert report["categories"] == {"broken": 1, "ops": 1, "product": 1}
-    assert report["duplicates"] == {"alpha": ["product/alpha", "ops/alpha-copy"]}
+    assert report["duplicates"] == {
+        "alpha": [
+            f"{user_root.resolve()}/product/alpha",
+            f"{bundled_root.resolve()}/ops/alpha-copy",
+        ]
+    }
     assert report["metadata_issues"] == [
         {"path": "broken/missing-name", "issues": ["missing name"]}
     ]

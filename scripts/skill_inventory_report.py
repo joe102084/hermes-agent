@@ -129,6 +129,7 @@ def discover_skills(roots: Iterable[Path]) -> list[dict[str, Any]]:
                     "created_by": str(metadata.get("created_by") or "").strip(),
                     "path": rel_path,
                     "root": str(root),
+                    "location": str(root / rel_path),
                     "category": _category_for(rel_path),
                     "usage": skill_usage,
                 }
@@ -161,14 +162,14 @@ def build_report(
 
     categories = dict(sorted(Counter(skill["category"] for skill in skills).items()))
 
-    paths_by_name: dict[str, list[str]] = defaultdict(list)
+    locations_by_name: dict[str, list[str]] = defaultdict(list)
     for skill in skills:
         if skill["name"]:
-            paths_by_name[skill["name"]].append(skill["path"])
+            locations_by_name[skill["name"]].append(skill["location"])
     duplicates = {
-        name: paths
-        for name, paths in sorted(paths_by_name.items())
-        if len(paths) > 1
+        name: locations
+        for name, locations in sorted(locations_by_name.items())
+        if len(locations) > 1
     }
 
     metadata_issues = []
